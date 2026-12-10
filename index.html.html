@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1c1c1e">
+<title>왓치 캘린더</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1c1c1e;--sub:#76726a;--ac:#8a6d3b;--ln:#e4e0d6}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#222220;--tx:#f1eee7;--sub:#9a958a;--ac:#d1ac66;--ln:#34332f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 -apple-system,"Noto Sans KR",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+h1{font-size:18px;margin:0}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.nav{display:flex;align-items:center;gap:6px;font-weight:600}.nav button{padding:6px 12px;font-size:18px}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:0 10px}
+.dw{text-align:center;color:var(--sub);font-size:12px;padding:4px 0}
+.d{aspect-ratio:1;background:var(--card);border:1px solid var(--ln);border-radius:10px;position:relative;overflow:hidden;font-size:11px;padding:3px 5px;color:var(--sub)}
+.d img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.d span{position:relative;z-index:1}.d.has span{color:#fff;text-shadow:0 0 4px #000}
+.d.today{outline:2px solid var(--ac)}.d.empty{visibility:hidden}
+#cnt{text-align:center;color:var(--sub);font-size:13px;padding:12px}
+#sh{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;z-index:5}
+#sh.on{display:flex}.pn{background:var(--bg);width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.pn img.ph{width:100%;max-height:300px;object-fit:cover;border-radius:12px}
+label{display:block;font-size:12px;color:var(--sub);margin-top:10px}
+input{width:100%;font:inherit;padding:9px;border:1px solid var(--ln);border-radius:8px;background:var(--card);color:var(--tx)}
+.b{padding:10px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--card)}
+.b.p{background:var(--ac);color:#fff;border-color:var(--ac)}.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.info{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-top:12px}
+.info li{margin-left:16px}.tag{font-size:12px;color:var(--ac)}#msg{color:var(--sub);font-size:13px;margin-top:8px;min-height:18px}
+</style></head><body>
+<header><h1>⌚ 왓치 캘린더</h1><button id="cfg" aria-label="설정">⚙️</button></header>
+<div class="nav" style="justify-content:center"><button id="pv">‹</button><span id="ym"></span><button id="nx">›</button></div>
+<div class="g" id="dw"></div><div class="g" id="gr" style="margin-top:4px"></div>
+<div id="cnt"></div>
+<div id="sh"><div class="pn" id="pn"></div></div>
+<input type="file" id="fi" accept="image/*" capture="environment" hidden>
+<script>
+const $=s=>document.querySelector(s);
+let cur=new Date(),E={},sel=null,dr=null;
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}};
+const idb=new Promise((ok,no)=>{const r=indexedDB.open('wc',1);r.onupgradeneeded=()=>r.result.createObjectStore('e',{keyPath:'date'});r.onsuccess=()=>ok(r.result);r.onerror=no});
+const tx=async(m,f)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('e',m),s=t.objectStore('e'),q=f(s);t.oncomplete=()=>ok(q.result);t.onerror=no})};
+const load=async()=>{(await tx('readonly',s=>s.getAll())).forEach(e=>E[e.date]=e);draw()};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('#dw').innerHTML=['일','월','화','수','목','금','토'].map(x=>`<div class="dw">${x}</div>`).join('');
+function draw(){
+ const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate(),f=new Date(y,m,1).getDay(),t=iso(new Date());
+ $('#ym').textContent=y+'년 '+(m+1)+'월';let h='',c=0;
+ for(let i=0;i<f;i++)h+='<div class="d empty"></div>';
+ for(let d=1;d<=n;d++){const k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),e=E[k];if(e)c++;
+  h+=`<button class="d ${e?'has':''} ${k==t?'today':''}" data-d="${k}">${e?`<img src="${e.img}" alt="">`:''}<span>${d}</span></button>`}
+ $('#gr').innerHTML=h;$('#cnt').textContent=c?`이번 달 ${c}일 기록`:'날짜를 눌러 오늘의 시계를 기록해 보세요';
+}
+$('#pv').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);draw()};
+$('#nx').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);draw()};
+$('#gr').onclick=e=>{const b=e.target.closest('[data-d]');if(b)open(b.dataset.d)};
+$('#sh').onclick=e=>{if(e.target.id=='sh')close()};
+const close=()=>{$('#sh').classList.remove('on');dr=null};
+function open(k){sel=k;dr=E[k]?{...E[k]}:null;$('#sh').classList.add('on');panel()}
+function infoHtml(e){if(!e||(!e.history&&!(e.specs||[]).length))return '';
+ return `<div class="info"><div class="tag">신뢰도: ${esc(e.confidence)||'-'} · AI 추정이므로 틀릴 수 있어요</div>
+ ${(e.specs||[]).length?'<b>제원</b><ul>'+e.specs.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':''}
+ ${e.history?`<b>히스토리</b><p style="margin:4px 0 0">${esc(e.history)}</p>`:''}</div>`}
+function panel(){
+ const e=dr;let h=`<div style="display:flex;justify-content:space-between"><b>${sel}</b><button id="x">✕</button></div>`;
+ if(!e){h+=`<div class="row"><button class="b p" id="pick">📷 오늘의 시계 사진 찍기/고르기</button></div><div id="msg"></div>`}
+ else{h+=`<img class="ph" src="${e.img}" alt="">
+ <label>브랜드</label><input id="br" value="${esc(e.brand)}"><label>모델명</label><input id="mo" value="${esc(e.model)}">
+ <label>레퍼런스 번호 (선택)</label><input id="rf" value="${esc(e.reference)}">
+ <label>메모</label><input id="nt" value="${esc(e.note)}" placeholder="오늘 착용 소감 등">
+ <div class="row"><button class="b p" id="sv">저장</button><button class="b" id="rq">수정한 이름으로 다시 조회</button><button class="b" id="pick">사진 바꾸기</button>${E[sel]?'<button class="b" id="dl">삭제</button>':''}</div>
+ <div id="msg"></div>${infoHtml(e)}`}
+ $('#pn').innerHTML=h;$('#x').onclick=close;$('#pick').onclick=()=>$('#fi').click();
+ if(e){$('#sv').onclick=save;$('#rq').onclick=requery;if($('#dl'))$('#dl').onclick=async()=>{if(!confirm('이 날짜 기록을 삭제할까요?'))return;await tx('readwrite',s=>s.delete(sel));delete E[sel];close();draw()}}
+}
+const say=t=>{const m=$('#msg');if(m)m.textContent=t};
+function sync(){if(!dr||!$('#br'))return;dr.brand=$('#br').value;dr.model=$('#mo').value;dr.reference=$('#rf').value;dr.note=$('#nt').value}
+async function save(){sync();dr.date=sel;await tx('readwrite',s=>s.put(dr));E[sel]=dr;close();draw()}
+$('#fi').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
+ const img=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.src=URL.createObjectURL(f)});
+ const sc=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.8);
+ dr={...(dr||{}),img:url,brand:dr?.brand||'',model:dr?.model||'',reference:dr?.reference||''};panel();
+ const P=PROMPT('사진 속 손목시계를 식별해서');say('AI가 시계를 분석하는 중…');
+ try{apply(await ask([{inline_data:{mime_type:'image/jpeg',data:url.split(',')[1]}},{text:P}]));panel();say('분석 완료! 틀린 부분은 고쳐서 다시 조회하세요.')}catch(er){panel();say('분석 실패: '+er.message+' (이름을 직접 입력해도 됩니다)')}};
+const PROMPT=a=>a+' 한국어 JSON만 답하세요: {"brand":"","model":"","reference":"","confidence":"높음|중간|낮음","specs":["케이스 지름 ...","무브먼트 ...","방수 ...","출시 연도 ..."],"history":"모델의 역사를 3~4문장"}. 확실하지 않으면 추정이라고 밝히고 confidence를 낮게, 모르는 값은 빈 문자열로 두세요.';
+function apply(j){dr={...dr,...j}}
+async function requery(){sync();const n=[dr.brand,dr.model,dr.reference].filter(Boolean).join(' ');if(!n)return say('브랜드나 모델명을 입력해 주세요.');
+ say('조회 중…');try{apply(await ask([{text:PROMPT(`시계 "${n}"에 대해`)+' 입력된 이름은 사용자가 확인한 값이니 brand/model/reference에 그대로 쓰세요.'}]));panel();say('조회 완료')}catch(er){say('조회 실패: '+er.message)}}
+async function ask(parts){const k=ls('key'),m=ls('model')||'gemini-2.5-flash';if(!k){cfg();throw Error('API 키를 먼저 설정해 주세요')}
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(k)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
+ const d=await r.json();if(!r.ok)throw Error(d.error?.message||r.status);
+ const t=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();return JSON.parse(t)}
+function cfg(){const k=prompt('Google AI Studio에서 발급받은 Gemini API 키를 붙여넣으세요',ls('key'));if(k!==null)ls('key',k.trim());
+ const m=prompt('사용할 모델명 (기본값: gemini-2.5-flash)',ls('model')||'gemini-2.5-flash');if(m)ls('model',m.trim())}
+$('#cfg').onclick=cfg;load();
+</script></body></html>
